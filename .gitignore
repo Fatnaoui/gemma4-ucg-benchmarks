@@ -1,0 +1,20 @@
+# Procurement documents and generated archives
+/*.docx
+/*.xlsx
+/*.zip
+/revision_tests_1_5/
+/revision_tests_ucg/
+# Local runs, cluster controls and machine-specific diagnostics
+/runs/
+gemma4_31b_*/config.json
+gemma4_31b_*/before*.txt
+gemma4_31b_*/after.txt
+gemma4_31b_*/warm.txt
+gemma4_31b_*/serving.txt
+gemma4_31b_*/*.sh
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+.env
+.env.*
