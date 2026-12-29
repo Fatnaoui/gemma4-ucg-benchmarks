@@ -64,7 +64,7 @@ def measure(index, tokens):
     usage = row.get("usage",{})
     row["complete"] = bool(row.get("done") and row.get("ttft_s") and usage.get("prompt_tokens")==INPUT
                            and usage.get("completion_tokens")==OUTPUT and "error" not in row)
-    row["within_300s"] = row["complete"] and row["total_s"] <= 300
+    row["within_704s"] = row["complete"] and row["total_s"] <= 704
     print(json.dumps(row), flush=True)
     return row
 

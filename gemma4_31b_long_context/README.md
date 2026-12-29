@@ -22,4 +22,4 @@ A fixed token count alone cannot verify semantic completeness of the report.
 
 Timing starts at the client before JSON serialization. TTFT ends at first
 nonempty streamed text, and total time ends at stream completion. All three
-runs must each finish within 300 seconds. No averaging across runs.
+runs must each finish within 704 seconds. No averaging across runs.

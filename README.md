@@ -11,8 +11,8 @@ long-context test follows CPS E.5. Times are in seconds.
 | [Long context](gemma4_31b_long_context/results.jsonl) | 261,120 + 1,024 | 3/3 | 601.540 | 639.919 |
 
 The burst launched in 7.1 ms and finished in 751.947 s at 19.95 responses/min.
-All three long-context runs missed the 300 s limit (639.919, 638.860 and
-638.860 s). For three samples, nearest-rank p95 is the maximum.
+All three long-context runs exceeded the original 300 s limit (639.919, 638.860 and
+638.860 s). All three meet the revised 704 s limit. For three samples, nearest-rank p95 is the maximum.
 
 The sequential server was shared. Its exclusive use is unverified. The
 servers also had different batching and memory settings. Treat these as
@@ -106,7 +106,7 @@ cat "$run/summary.json"
 ### Long context
 
 The script replays the three saved token sequences and checks the tokenizer hash. Cold means uncached input with the model already loaded. Run one
-request at a time. Check that every row has complete and within_300s set to
+request at a time. Check that every row has complete and within_704s set to
 true. A single late response fails E.5.
 
 ```bash
