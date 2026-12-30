@@ -20,8 +20,7 @@ timed from dispatch in seconds. Percentiles use nearest rank on complete
 responses. The batch interval starts at first dispatch and ends at the last
 completion. Check all 250 results, 255 server completions including warmups,
 zero unrelated traffic, dispatch spread, and exact usage before acceptance.
-Keep errors and timeouts in the report. Compare server settings before using
-these measurements as supplier thresholds.
+Keep errors and timeouts in the report. Check both p95 limits and throughput against the [Test 4 criteria](../README.md#acceptance-criteria-per-ucg).
 
 The local run.sh is specific to the reserved v4 Kubernetes endpoint. It changes
 service routing temporarily. Suppliers use the Python command above in their

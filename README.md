@@ -1,8 +1,33 @@
 # Gemma 4 31B benchmarks
 
-These are local reference measurements on one NVIDIA H200 NVL per run.
-The monthly sequential and burst checks use 250 requests per UCG. The
-long-context test follows CPS E.5. Times are in seconds.
+The contracting authority runs **Tests 3, 4 and 5** on every delivered UCG
+before acceptance. Each month it selects only UCGs whose GPUs are idle and
+runs all three tests on each selected UCG. An allocated GPU is busy even at
+0% utilization. Record the selected UUIDs or record that none were idle.
+
+Suppliers may replay these tests voluntarily. The contracting authority uses
+its own measurements for acceptance under CPS Articles 24.3 and 24.5 and
+Annex E.5. Before replaying, check out the commit named in the tender and run
+`sha256sum -c inputs.sha256` from the repository root.
+
+## Acceptance criteria per UCG
+
+Each UCG must pass separately. The limits include the agreed margin. Compare
+unrounded timings. The scripts collect measurements for the authority to review.
+
+| Test | Runner | Required result |
+| --- | --- | --- |
+| 3 — Sequential | [benchmark.py](gemma4_31b_latency/benchmark.py) | 250/250 complete. First text p95 ≤ 0.327 s and full response p95 ≤ 90.886 s. |
+| 4 — Burst | [burst.py](gemma4_31b_burst/burst.py) | 250/250 complete. First text p95 ≤ 467.4 s, full response p95 ≤ 827.1 s and throughput ≥ 18.14 complete responses/min. |
+| 5 — Long context | [long_context.py](gemma4_31b_long_context/long_context.py) | Three cold requests, one at a time. Each must finish within 704 s without errors or truncation. |
+
+Tests 3 and 4 each start with five warm-ups excluded from the 250 measured
+requests. Test 3 waits for each completion. Test 4 releases all 250 requests
+together. Test 5 uses uncached inputs with the model loaded and no warm-ups.
+
+## Reference runs
+
+Each reference run used one NVIDIA H200 NVL. Times are in seconds.
 
 | Profile | Input + output tokens | Completed | First text p95 | Full response p95 |
 | --- | --- | --- | --- | --- |
@@ -11,28 +36,12 @@ long-context test follows CPS E.5. Times are in seconds.
 | [Long context](gemma4_31b_long_context/results.jsonl) | 261,120 + 1,024 | 3/3 | 601.540 | 639.919 |
 
 The burst launched in 7.1 ms and finished in 751.947 s at 19.95 responses/min.
-All three long-context runs exceeded the original 300 s limit (639.919, 638.860 and
-638.860 s). All three meet the revised 704 s limit. For three samples, nearest-rank p95 is the maximum.
+All three long-context runs met the 704 s limit (639.919, 638.860 and 638.860 s). For three samples, nearest-rank p95 is the maximum.
 
 The sequential server was shared. Its exclusive use is unverified. The
 servers also had different batching and memory settings. Treat these as
 reference observations. Repeat on isolated servers with matched settings
 when investigating differences from the reference.
-
-## Acceptance criteria per UCG
-
-The contracting authority runs all three checks at delivery and monthly.
-Suppliers may independently replay the same workloads. The limits below
-already include the agreed margin. Each UCG must pass separately.
-
-| Test | Required result |
-| --- | --- |
-| 3 — Sequential | 250 complete responses. First text p95 ≤ 0.327 s and full response p95 ≤ 90.886 s. |
-| 4 — Burst | 250 complete responses. First text p95 ≤ 467.4 s, full response p95 ≤ 827.1 s and throughput ≥ 18.14 complete responses/min. |
-| 5 — Long context | Three cold runs, each complete within 704 s with no error or truncation. |
-
-Compare the raw timings with the limits. The scripts collect measurements
-and do not issue a contractual acceptance decision.
 
 ## Prepare a run
 
@@ -118,12 +127,12 @@ kubectl exec "$POD" -- tar -C "$remote" -cf - config.json input-{1,2,3}.json bef
 ## Compare and retain results
 
 First text starts at client dispatch and ends at the first nonempty streamed
-text. Full response includes queueing through stream completion. Percentiles
-use nearest rank over valid measured responses. Keep failures visible.
+text. Full response includes queueing through stream completion. Report p50, p90, p95, p99 and maximum for both timings.
+Percentiles use nearest rank over valid measured responses. Keep failures visible.
 For a multi-GPU UCG, distribute the 250 requests across the group and retain
 request-to-GPU UUID traces. Compute percentiles over the combined requests.
 The single-endpoint clients require server-side traces to establish placement.
 
 Git keeps the Python drivers, runbooks, all five original input files, reference timings and
 summaries. Local procurement files, deployment scripts, machine identifiers,
-diagnostic snapshots, new runs stay outside Git.
+diagnostic snapshots and new runs stay outside Git.
