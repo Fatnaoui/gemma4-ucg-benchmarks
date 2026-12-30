@@ -141,6 +141,9 @@ text. Full response includes queueing through stream completion. Report p50, p90
 Percentiles use nearest rank over valid measured responses. Keep failures visible.
 For a multi-GPU UCG, share each 250-request profile across the group and retain
 request-to-GPU UUID traces. Compute percentiles over the combined requests.
+Each request must stay within the selected group. All selected GPUs must
+participate across the measured requests of each profile. A request may
+use a subset of the group. The report does not grade how requests are routed.
 The single-endpoint clients require server-side traces to establish placement.
 
 Git keeps the Python drivers, runbooks, all five original input files, reference timings and

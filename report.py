@@ -140,6 +140,47 @@ def traffic(before, after, count):
     return flags
 
 
+def allocation_issue(trace, rows, uuids):
+    """Match every request to its actual GPUs and check measured group coverage."""
+    expected = {row.get("id") for row in rows}
+    selected = set(uuids)
+    observed = {}
+    invalid = "Invalid or duplicate request UUID mapping"
+    for line in trace.splitlines():
+        try:
+            entry = json.loads(line)
+        except (ValueError, UnicodeError):
+            return invalid
+        if not isinstance(entry, dict):
+            return invalid
+        request_id = entry.get("id")
+        devices = entry.get("uuids")
+        if (
+            not isinstance(request_id, str)
+            or not request_id
+            or request_id in observed
+            or not isinstance(devices, list)
+            or not devices
+            or not all(isinstance(device, str) for device in devices)
+            or len(set(devices)) != len(devices)
+        ):
+            return invalid
+        if not selected.issuperset(devices):
+            return "Request used a GPU UUID outside the selected UCG"
+        observed[request_id] = devices
+    if set(observed) != expected or len(observed) != len(rows):
+        return "Request IDs do not match the GPU UUID trace"
+    used = {
+        device
+        for row in rows
+        if not row.get("warmup")
+        for device in observed[row["id"]]
+    }
+    if used != selected:
+        return "Not every selected GPU UUID participated in measured requests"
+    return None
+
+
 def assess(folder):
     cfg = json.loads((folder / "preflight.json").read_text())
     end = json.loads((folder / "end.json").read_text())
@@ -246,14 +287,9 @@ def assess(folder):
     if not trace or review.get("trace_sha256") != sha256(trace).hexdigest():
         flags.append("Missing or unverified allocation trace")
     else:
-        observed = [json.loads(line) for line in trace.splitlines()]
-        matching = {r["id"]: sorted(r["uuids"]) for r in observed if r.get("id")}
-        if (
-            len(matching) != len(rows)
-            or len(matching) != len(observed)
-            or any(matching.get(row.get("id")) != uuids for row in rows)
-        ):
-            flags.append("Supplier UUID mapping differs from the recorded requests")
+        issue = allocation_issue(trace, rows, uuids)
+        if issue:
+            flags.append(issue)
     if not review.get("reviewer") or review.get("placement_verified") is not True:
         flags.append("Check scheduling and UUID evidence")
     if review.get("stream_reviewed") is not True:

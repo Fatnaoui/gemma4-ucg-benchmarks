@@ -30,11 +30,14 @@ entry on a replica using two GPUs for tensor parallelism:
 {"id":"cmpl-example","uuids":["GPU-example-a","GPU-example-b"],"worker":"worker-example","queue_s":0.05,"source":"scheduler-export:row-14"}
 ```
 
-The reference runner expects the same dedicated group on every request.
-UUIDs identify the GPUs in the UCG. The scheduler or inference trace must
-show actual participation. Never fabricate this file from placement.jsonl.
-For partitioned workloads on independent replicas use the agreed routing
-protocol and reconcile traces separately. UUID subsets require manual review.
+For one UCG, each request must list one or more actual GPU UUIDs from the
+selected group. Record each request ID exactly once, including warm-ups.
+The report checks that every selected GPU appears in at least one measured
+request for that profile. Warm-ups alone do not establish participation.
+A request can use all GPUs together or a subset. No routing pattern or equal
+split is required. Use server-side evidence of actual participation, never
+a copy of the client's expected placement.jsonl. Missing IDs, duplicates,
+unassigned GPUs or missing participation trigger REVIEW.
 
 ### Verify outputs
 

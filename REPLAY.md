@@ -61,9 +61,14 @@ python3 -m vllm.entrypoints.openai.api_server --model /model \
 
 The example uses one full GPU and one local replica. Set the flags in the
 deployment before starting it. Use a supported tensor-parallel size for an
-approved indivisible group. The reference client cannot route to a set of
-independent servers. For a distributed UCG submit the placement and workload
-adaptation for approval, then merge individual measurements and GPU traces.
+approved indivisible group. The authority controls placement and routing.
+The client sends one workload to one endpoint. For independent replicas, expose
+one dedicated endpoint for the selected group and collect the actual mapping
+across replicas. The standard preflight expects the selected devices and
+server processes to be visible locally. For a separate gateway or remote
+replicas use equivalent documented instrumentation subject to CPS E.6 review.
+The report checks group participation, not the routing strategy. Keep one
+combined record of all requests and compute percentiles on that record.
 Do not average GPU percentiles or multiply the 250 requests by the card count.
 A different engine or accelerator can use equivalent documented instrumentation
 subject to CPS E.6 review. This NVIDIA/vLLM preflight checks the reference path.

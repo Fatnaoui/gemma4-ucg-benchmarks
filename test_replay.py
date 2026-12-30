@@ -52,6 +52,36 @@ class Scoring(TestCase):
         rows[-1]["error"] = "timeout"
         self.assertEqual(report.score(3, rows, True)["performance"], "FAIL")
 
+    def test_group_participation(self):
+        group = ["GPU-a", "GPU-b"]
+        rows = [
+            {"id": "warm", "warmup": True},
+            {"id": "one"},
+            {"id": "two"},
+        ]
+
+        def check(*entries):
+            trace = b"\n".join(json.dumps(entry).encode() for entry in entries)
+            return report.allocation_issue(trace, rows, group)
+
+        warm = {"id": "warm", "uuids": group}
+        first = {"id": "one", "uuids": ["GPU-a"]}
+        second = {"id": "two", "uuids": ["GPU-b"]}
+        self.assertIsNone(check(second, warm, first))
+        self.assertIsNone(check(warm, first, dict(second, uuids=group)))
+        self.assertIsNone(
+            check(warm, dict(first, uuids=group), dict(second, uuids=group))
+        )
+        self.assertIn("participated", check(warm, first, dict(second, uuids=["GPU-a"])))
+        self.assertIn("outside", check(warm, first, dict(second, uuids=["GPU-c"])))
+        self.assertIn("outside", check(dict(warm, uuids=["GPU-c"]), first, second))
+        for invalid in ([], None, "GPU-b", ["GPU-b", "GPU-b"], [{}]):
+            self.assertIn("UUID", check(warm, first, dict(second, uuids=invalid)))
+        self.assertIn("UUID", check(warm, first))
+        self.assertIn("UUID", check(warm, first, first))
+        self.assertIn("UUID", check(warm, first, second, dict(second, id="extra")))
+        self.assertIn("UUID", report.allocation_issue(b"not-json", rows, group))
+
     def test_long_deadline(self):
         rows = historical(5)
         for value, expected in [(704, "PASS"), (704.0001, "FAIL")]:
@@ -256,7 +286,7 @@ class Replay(TestCase):
                     cfg = dict(
                         ucg="demo",
                         profile=test,
-                        gpus={"GPU-fixture": {}},
+                        gpus={"GPU-fixture": {}, "GPU-second": {}},
                         before=metrics(0),
                         started=0,
                         revision=preflight.REF["revision"],
@@ -292,7 +322,19 @@ class Replay(TestCase):
                     evidence = out / "allocation-trace.jsonl"
                     evidence.write_text(
                         "".join(
-                            json.dumps(dict(id=row["id"], uuids=["GPU-fixture"])) + "\n"
+                            json.dumps(
+                                dict(
+                                    id=row["id"],
+                                    uuids=["GPU-fixture", "GPU-second"]
+                                    if test == 3
+                                    else [
+                                        "GPU-fixture"
+                                        if row["index"] % 2
+                                        else "GPU-second"
+                                    ],
+                                )
+                            )
+                            + "\n"
                             for row in rows
                         )
                     )
