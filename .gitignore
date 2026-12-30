@@ -18,3 +18,10 @@ __pycache__/
 *.tmp
 .env
 .env.*
+
+# Private acceptance records
+**/placement.jsonl
+**/review.json
+**/allocation-trace.jsonl
+**/preflight.json
+**/evidence.sha256

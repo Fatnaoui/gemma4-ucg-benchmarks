@@ -38,6 +38,9 @@ def generate():
 def measure(tokens):
     payload = dict(model=MODEL, prompt=tokens, max_tokens=4096, ignore_eos=True,
                    temperature=0, stream=True, stream_options={"include_usage": True})
+    done = False
+    request_id = reason = None
+    parts = []
     first = None
     usage = None
     start = time.perf_counter()
@@ -46,23 +49,34 @@ def measure(tokens):
             if not line.startswith(b"data: "):
                 continue
             if line.strip() == b"data: [DONE]":
+                done = True
                 break
             event = json.loads(line[6:])
+            if event.get("error"):
+                raise ValueError("Server signalled a streaming error")
+            request_id = request_id or event.get("id")
+            if event.get("choices"):
+                choice = event["choices"][0]
+                parts.append(choice.get("text") or "")
+                reason = choice.get("finish_reason") or reason
             if first is None and event.get("choices") and event["choices"][0]["text"]:
                 first = time.perf_counter() - start
             if event.get("usage"):
                 usage = event["usage"]
     elapsed = time.perf_counter() - start
-    if not first or not usage or usage["prompt_tokens"] != 2048 or usage["completion_tokens"] != 4096:
-        raise ValueError(f"Incomplete response: {usage}")
-    return dict(ttft_s=first, total_s=elapsed, usage=usage)
+    row = dict(ttft_s=first, total_s=elapsed, usage=usage, text="".join(parts),
+               done=done, id=request_id, reason=reason)
+    if (not done or reason != "length" or not first or not usage or
+            usage.get("prompt_tokens") != 2048 or usage.get("completion_tokens") != 4096):
+        row["error"] = "Incomplete response"
+    return row
 
 
 if __name__ == "__main__":
     if os.getenv("GENERATE"):
         generate()
     else:
-        with open("/tmp/gemma_latency_inputs.jsonl", "rb") as source:
+        with open(os.getenv("PROMPTS_FILE", "/tmp/gemma_latency_inputs.jsonl"), "rb") as source:
             data = source.read()
         assert hashlib.sha256(data).hexdigest() == os.environ["INPUT_HASH"]
         assert len(data.splitlines()) == 255
@@ -73,5 +87,5 @@ if __name__ == "__main__":
             except Exception as error:
                 row["error"] = str(error)[:200]
             print(json.dumps(row), flush=True)
-            if index == 0 and "error" in row:
+            if index < 5 and "error" in row:
                 raise SystemExit(1)

@@ -19,6 +19,7 @@ async def complete(session, body, index, gate):
     await gate.wait()
     start = time.monotonic()
     row = dict(index=index, warmup=index < 5, timestamp=time.time(), start=start)
+    parts = []
     try:
         async with session.post(base + "/v1/completions", data=body) as response:
             if response.status != 200:
@@ -27,20 +28,31 @@ async def complete(session, body, index, gate):
                 if not line.startswith(b"data: "):
                     continue
                 if line.strip() == b"data: [DONE]":
+                    row["done"] = True
                     break
                 event = json.loads(line[6:])
-                if "ttft_s" not in row and event.get("choices") and event["choices"][0]["text"]:
-                    row["ttft_s"] = time.monotonic() - start
+                if event.get("error"):
+                    raise ValueError("Server signalled a streaming error")
+                if event.get("choices"):
+                    choice = event["choices"][0]
+                    if choice.get("text") and "ttft_s" not in row:
+                        row["ttft_s"] = time.monotonic() - start
+                    parts.append(choice.get("text") or "")
+                    if choice.get("finish_reason"):
+                        row["reason"] = choice["finish_reason"]
                 if event.get("usage"):
                     row["usage"] = event["usage"]
                 if event.get("id"):
                     row["id"] = event["id"]
+        if not row.get("done") or row.get("reason") != "length":
+            raise ValueError("Missing end of stream or invalid finish reason")
         usage = row["usage"]
         if "ttft_s" not in row or usage["prompt_tokens"] != 2048 or usage["completion_tokens"] != 4096:
             raise ValueError("Invalid response length or empty text")
     except Exception as exc:
         row["error"] = repr(exc)[:240]
     row["total_s"] = time.monotonic() - start
+    row["text"] = "".join(parts)
     print(json.dumps(row), flush=True)
     return row
 

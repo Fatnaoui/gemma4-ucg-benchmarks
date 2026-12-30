@@ -25,6 +25,17 @@ Tests 3 and 4 each start with five warm-ups excluded from the 250 measured
 requests. Test 3 waits for each completion. Test 4 releases all 250 requests
 together. Test 5 uses uncached inputs with the model loaded and no warm-ups.
 
+## Verified replay
+
+Start with [the supplier runbook](REPLAY.md) and [the evidence template](EVIDENCE.md).
+The [reference manifest](reference.json) identifies the exact model, hashes, server image
+and settings. The checkpoint has BF16 weights and a separate FP8 KV cache.
+
+Run `python3 run.py TEST DIRECTORY` on a dedicated local server for the preflight,
+measurements and raw evidence. Run `python3 report.py DIRECTORY` after review to
+compare each value with its limit. Use `python3 report.py --reference` to rescore
+all three historical runs offline. The direct commands below are for diagnostics.
+
 ## Reference runs
 
 Each reference run used one NVIDIA H200 NVL. Times are in seconds.
@@ -45,7 +56,7 @@ when investigating differences from the reference.
 
 ## Prepare a run
 
-Use a dedicated vLLM server with Gemma 4 31B and a matching tokenizer.
+Use a dedicated vLLM server with the checkpoint and tokenizer from [reference.json](reference.json).
 Run the client inside the inference container so timing includes local HTTP
 and queueing. The commands below use Kubernetes from this directory. Set
 POD to the isolated pod name and MODEL to its served alias. The container
@@ -65,13 +76,12 @@ chunked prefill. The following settings reproduce the original profiles.
 | Burst | 131072 | 8192 | 0.97 | Enabled |
 | Long context | 262144 | 8192 | 0.97 | Disabled |
 
-Each monthly profile uses the same [fixed corpus](gemma4_31b_latency/prompts.jsonl).
+Tests 3 and 4 use the same [fixed corpus](gemma4_31b_latency/prompts.jsonl).
 The first five requests warm up the server. The remaining 250 use distinct
 prefixes. All profiles use temperature zero and ignore EOS to enforce a fixed
-generation length. These scripts measure latency and token counts. Inspect
-the actual responses separately if semantic completeness matters.
+generation length. The clients retain generated text locally. They check the final stream marker, finish reason and token counts. See [output review](EVIDENCE.md#verify-outputs) for the limits of fixed-length generation.
 
-## Replay
+## Manual diagnostics
 
 Run the following setup in Bash for each profile. Use a fresh directory for
 each GPU or UCG and month. The server must be idle and reserved for this run.
@@ -129,7 +139,7 @@ kubectl exec "$POD" -- tar -C "$remote" -cf - config.json input-{1,2,3}.json bef
 First text starts at client dispatch and ends at the first nonempty streamed
 text. Full response includes queueing through stream completion. Report p50, p90, p95, p99 and maximum for both timings.
 Percentiles use nearest rank over valid measured responses. Keep failures visible.
-For a multi-GPU UCG, distribute the 250 requests across the group and retain
+For a multi-GPU UCG, share each 250-request profile across the group and retain
 request-to-GPU UUID traces. Compute percentiles over the combined requests.
 The single-endpoint clients require server-side traces to establish placement.
 

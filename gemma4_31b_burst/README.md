@@ -1,5 +1,9 @@
 # Gemma 4 31B — 250 simultaneous arrivals
 
+For acceptance, use [the verified replay](../REPLAY.md) and the
+[evidence checklist](../EVIDENCE.md). The commands below are for diagnostics.
+
+
 One UCG on a single H200 NVL for this reference. The driver runs inside the
 inference pod over loopback. Use an idle, dedicated vLLM server with Python 3,
 aiohttp, nvidia-smi and VLLM_API_KEY. Set MODEL to the served alias and BASE
@@ -21,8 +25,3 @@ responses. The batch interval starts at first dispatch and ends at the last
 completion. Check all 250 results, 255 server completions including warmups,
 zero unrelated traffic, dispatch spread, and exact usage before acceptance.
 Keep errors and timeouts in the report. Check both p95 limits and throughput against the [Test 4 criteria](../README.md#acceptance-criteria-per-ucg).
-
-The local run.sh is specific to the reserved v4 Kubernetes endpoint. It changes
-service routing temporarily. Suppliers use the Python command above in their
-own isolated environment. For multi-GPU groups supply request-to-GPU traces
-from the server or dispatcher alongside the client results.

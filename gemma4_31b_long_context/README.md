@@ -1,5 +1,9 @@
 # Test 5 — Gemma 4 31B, long context (CPS E.5)
 
+For acceptance, use [the verified replay](../REPLAY.md) and the
+[evidence checklist](../EVIDENCE.md). The commands below are for diagnostics.
+
+
 Run three requests on an isolated, idle replica with prefix caching disabled.
 Set vLLM --max-model-len 262144 --no-enable-prefix-caching. Use a single
 GPU for the reference, tensor parallelism 1, KV cache FP8, chunked prefill
@@ -17,8 +21,8 @@ requests. Cold here means uncached input with the model already loaded.
 The client sends raw token IDs to the local completions API, so template
 tokens are included in the 261120-token budget. Each run forces 1024 output
 tokens. The server reports "length" at the requested fixed output count.
-Review the raw usage, stream termination, traffic and timing for each run.
-A fixed token count alone cannot verify semantic completeness of the report.
+Review the saved text, usage, stream termination, traffic and timing for every run.
+Evaluate the fixed token budget separately from semantic answer quality.
 
 Timing starts at the client before JSON serialization. TTFT ends at first
 nonempty streamed text, and total time ends at stream completion. All three

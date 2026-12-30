@@ -37,6 +37,7 @@ def snapshot(name):
 def measure(index, tokens):
     snapshot(f"before-{index}.txt")
     row = dict(index=index, timestamp=time.time())
+    parts = []
     start = time.perf_counter()
     try:
         with api("/v1/completions",dict(model=MODEL, prompt=tokens, temperature=0,
@@ -49,20 +50,27 @@ def measure(index, tokens):
                     row["done"] = True
                     break
                 event = json.loads(line[6:])
+                if event.get("error"):
+                    raise ValueError("Server signalled a streaming error")
+                if event.get("id"):
+                    row["id"] = event["id"]
                 if event.get("choices"):
                     choice = event["choices"][0]
                     if choice.get("text") and "ttft_s" not in row:
                         row["ttft_s"] = time.perf_counter()-start
+                    parts.append(choice.get("text") or "")
                     if choice.get("finish_reason"):
                         row["reason"] = choice["finish_reason"]
                 if event.get("usage"):
                     row["usage"] = event["usage"]
-        row["id"] = event.get("id")
+        if "id" not in row:
+            row["id"] = event.get("id")
     except Exception as exc:
         row["error"] = str(exc)[:240]
     row["total_s"] = time.perf_counter()-start
+    row["text"] = "".join(parts)
     usage = row.get("usage",{})
-    row["complete"] = bool(row.get("done") and row.get("ttft_s") and usage.get("prompt_tokens")==INPUT
+    row["complete"] = bool(row.get("text") and row.get("done") and row.get("reason") == "length" and row.get("ttft_s") and usage.get("prompt_tokens")==INPUT
                            and usage.get("completion_tokens")==OUTPUT and "error" not in row)
     row["within_704s"] = row["complete"] and row["total_s"] <= 704
     print(json.dumps(row), flush=True)
@@ -87,8 +95,6 @@ if __name__ == "__main__":
                    concurrency=1, prefix_caching=False, warmups=0)
     (HERE / "config.json").write_text(json.dumps(details,indent=2))
     for trial, prompt in enumerate(prompts, 1):
-        row = measure(trial,prompt)
-        if not row["complete"]:
-            raise RuntimeError("Response incomplete")
+        measure(trial,prompt)
     snapshot("after.txt")
 

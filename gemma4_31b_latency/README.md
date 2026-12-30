@@ -1,5 +1,9 @@
 # Gemma 4 31B monthly single-GPU latency
 
+For acceptance, use [the verified replay](../REPLAY.md) and the
+[evidence checklist](../EVIDENCE.md). The commands below are for diagnostics.
+
+
 Use a quiet single-GPU vLLM pod. Record GPU UUID, model revision, precision,
 server version and cache settings. Run from this directory with kubectl access.
 The pod must have python3, VLLM_API_KEY and localhost:8000.
@@ -9,7 +13,7 @@ Keep the pod alive until collection finishes.
 The fixed prompts.jsonl contains 5 warmups then 250 measured synthetic weather
 analysis prompts as raw token IDs, including special tokens. Each starts with
 a distinct identifier before the first 16-token cache boundary. Use the same
-tokenizer and empty prefix cache for each monthly run. Do not regenerate the
+tokenizer and empty prefix cache for each run. Do not regenerate the
 file. Each request forces 4096 output tokens including any tokens after EOS.
 This measures fixed-length generation, not answer quality.
 
